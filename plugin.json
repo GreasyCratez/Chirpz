@@ -1,0 +1,46 @@
+{
+  "name": "Chirpz",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.0",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "Chpz",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "Chirpz",
+  "knobs": [
+    {
+      "parameter": 4,
+      "label": "Pattern"
+    },
+    {
+      "parameter": 5,
+      "label": "Reach"
+    },
+    {
+      "parameter": 8,
+      "label": "Beat"
+    }
+  ],
+  "shiftKnobs": [
+    {
+      "parameter": 2,
+      "label": "Cue"
+    },
+    {
+      "parameter": 7,
+      "label": "Fill"
+    },
+    {
+      "parameter": 9,
+      "label": "Deck"
+    }
+  ],
+  "file32": "VST/chirpz-arm32.so",
+  "file64": "VST/chirpz-arm64.so",
+  "description": "A scratch pedal: it listens to your track, puts the last beat or bar on a record, and a hand scratches it in time with the MPC. 16 patterns (baby, forward, backward, chirp, tear, transformer, 1- and 2-click flares, orbit, crab, twiddle, scribble, drag, release, hydroplane and a two-bar routine), with record inertia, a motor that pulls the record back up to speed and a crossfader that cuts clean. FILL drops a scratch into the end of every N bars, or the SCRATCH footswitch keeps it going. GRAB, CUE and SNAP pick the sound, REACH, RATE, FEEL and SWING shape the hand, CURVE, HAMSTER and END shape the fader, BEAT and DECK mix it, plus Tone, Width, Pitch, Speed and a BENT page of bends.",
+  "author": "GreasyCratez",
+  "url": "",
+  "license": "MIT"
+}

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "chirpz",
+  "kind": "effect",
+  "style": "glitch-performance",
+  "family": "Loop",
+  "tags": [
+    "scratch",
+    "turntable",
+    "dj",
+    "hip-hop",
+    "tempo-sync",
+    "performance",
+    "pedal-style",
+    "circuit-bent"
+  ],
+  "clap": [
+    "audio-effect",
+    "glitch",
+    "stereo"
+  ],
+  "vst3": "Fx|Pitch Shift"
+}
