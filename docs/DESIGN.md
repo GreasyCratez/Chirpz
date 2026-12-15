@@ -103,14 +103,52 @@ kHz run; defaults and all 25 programs at 90 and 120 bpm level-matched (-2.8 to +
 
 ## Look
 
-A satin graphite box with fine horizontal brushing, an orange pinstripe and warm white print (Montserrat, Barlow
-Semi Condensed, Archivo Black: all OFL). Three strips, one per Q-Link column: RECORD in silver (GRAB, CUE and the
-HOLD lever), HAND in orange (PATTERN with its value in amber, REACH, RATE), MIXER in silver (FILL, BEAT, DECK). A
-record sits half sunk into the lower face: black grooves with the gaps between tracks, the light caught in two
-wedges, an orange label with our crate mark and GREASYCRATEZ. The wordmark "chirpz" sits on the grooves; the dot of
-its i is a small record. The MORE panel is a black felt slipmat. The BENT page is the family's board (teal mask, a
-turntable in the copper, REV GC-76). The Greasy.wtf logo's master file was not reachable from here, so the face uses
-the crate icon and GREASYCRATEZ, as the user picked for this week's builds.
+**0.2.0 (2026-12-14), the 3D pedal.** Asked for by the user ("redo the UI ... copy the formula used to create Junkz
+and recently the Howlz"): the route of handbook `references/pedal-3d-process.md`. A petrol-teal enamel box
+(34, 98, 104) under a cream and orange screen print, painted from code (`tools/face_paint.py`, 5 px a face unit, fixed
+seeds), modelled and path-traced in Blender (`tools/render_pedal.py`, positions in `tools/face_geom.py`), the plate and
+`anchors.json` checked in under `tools/chassis/`. Three strips, one per Q-Link column: RECORD (GRAB, CUE, HOLD), HAND
+in orange (PATTERN, REACH, RATE, orange caps on the knobs), MIXER (FILL, BEAT, DECK). The tall scalloped knob is
+Junkz's. A record is sunk into the lower face (black grooves, the gaps between tracks, an orange label with the
+Greasy.wtf mark), "chirpz" in a heavy lowercase on it, the i's dot a small record; a footswitch either side of the
+label with a lamp above it. Live on the plate: eight pointer film strips, the HOLD toggle (two rendered positions), the
+two lamps, the two footswitches. The control deck is a black felt slipmat with the same Q-Link columns (PEDAL: four,
+the fourth the footswitches; MORE: three and a record-sleeve card). Q-Links.json is byte-identical to 0.1.0. The BENT
+page is the family's board (teal mask, a turntable in the copper, REV GC-76). Fonts: Archivo Black, Barlow Semi
+Condensed, Montserrat (all OFL).
+
+0.1.0 was a flat satin graphite face (git history, branch test/0.1.0).
+
+## Quality check, 2026-12-14
+
+Rendered with the engine headers in a harness outside the project (a synthetic kick, snare, hat, bass, pad, sweep and
+"ahh" loop and pure tones; fuzz over 3 sample rates, 3 block sizes and tempos 20 to 400). Four defects, all fixed in 0.2.0
+and each pinned by a test in `tests/dsp_test.cpp` section 9b that fails without its fix:
+
+1. **REACH and SWING zipper.** Both were read once per block, so a knob turned during a scratch jumped the record at every
+   block (REACH +10 / s: high-frequency burst at -16 dB, a still knob -86 dB). Now smoothed with a 30 ms one-pole per
+   sample (`rsCur_`, `swingCur_`); with the knobs still the output is bit-identical.
+2. **A scratch begun on an empty record stayed dead.** With SCRATCH already on at a load, the session started with under
+   50 ms recorded, was marked empty and never looked again, but the beat still ducked. It now ends and restarts (same place
+   in the pattern) once 0.1 s is recorded. This also hid in the tests: the factory program "Always Scratching" measured
+   exactly the BEAT duck (-2.8 dB) with no scratch at all.
+3. **The hand ran off the end of the record.** CUE 110 to 127 with a Beat grab and a long REACH flattened the strokes against
+   the end (a click, then a quiet scratch). The needle now drops no later than the end of the grab less 1.3 x REACH.
+4. **BENT SKIP drifted.** The needle jumped mostly backwards and never came back, so after 15 to 20 s it was pinned at the
+   start of the record (a constant offset and a pulse). A jump that would take it more than 0.12 s from the grabbed beat, or
+   out of the record, goes the other way.
+
+Measured and left as it is (taste or physics, noted so nobody re-derives it): the scratch and the dry beat add, so a hot
+(0.95 peak) kick train with BEAT 80 to 100 can reach +1.7 to +5 dBFS (a source at 0.6 stays under 0.75); the gaps between
+baby strokes shrink with tempo (15 ms at 60 bpm, 2 ms at 120, none at 180, so REACH wants to come down as the tempo goes
+up); the transformer's first and last gates are 9 to 17 dB quieter at REACH 80 (strokes run under the 0.35 x silence ramp;
+the programs use REACH 96 to 100); PITCH and SPEED only change the release, hydroplane and the Ride / Spin ends (a PITCH
+knob does nothing on a chirp, as on a real deck); the resampler (Hermite on three decimated copies) leaves images 14 to 30
+dB under a pure tone above 8 kHz at non-integer speeds and droops 4 dB at 15.5 kHz at unity, inaudible on real material;
+a WIDTH or TONE jump in one block gives a -40 dB burst; with BEAT 0 to 50 the dry leaves in 6 ms while the record is still
+at rest, a 10 to 15 ms dropout at the start of a fill. Clean: output equals input outside fills, no NaN or denormals in the
+fuzz, cuts and fill starts and Cut ends -62 to -86 dB above 8 kHz, Ride / Spin ends -35 to -43 dB, SCRATCH switched off
+mid-stroke -57 dB, a playhead jump mid-fill -41 to -57 dB, stereo and HOLD and SNAP as designed, all seven bends.
 
 ## Known limits
 

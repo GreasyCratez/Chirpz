@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -537,6 +538,83 @@ int main()
         int bent = 0;
         for (const chp::ProgDef& p : chp::programs()) if (std::string(p.name).rfind("Bent: ", 0) == 0) ++bent;
         CHECK(bent >= 3 && bent <= 6, "%d Bent programs", bent);
+    }
+
+    // ---- 9b. regressions from the 2026-12-14 quality check -------------------------------------------------------
+    {
+        // a 440 Hz tone, SCRATCH off for the first 3 s (so there is a record to grab), then latched with the settings
+        // `at(t)` gives block by block (t = seconds since the latch). Returns the whole output.
+        const int PRE = (int)(3.0f * FS);
+        auto latched = [&](const Settings& base, float secs, const std::function<Settings(float)>& at) {
+            const int M = PRE + (int)(secs * FS);
+            const Sig tone = sine(440.0f, 0.5f, M);
+            Settings off = base; off.scratch = false;
+            Run r(off);
+            r.feed(Sig(tone.begin(), tone.begin() + PRE), off);
+            Sig out = r.L;
+            for (int i = PRE; i < M; i += B)
+            {
+                const Sig blk(tone.begin() + i, tone.begin() + std::min(M, i + B));
+                r.feed(blk, at((float)(i - PRE) / FS));
+                out.insert(out.end(), r.L.begin(), r.L.end());
+            }
+            return out;
+        };
+        auto latchedSet = [&](int pattern) { Settings s = bare(pattern); s.fill = 0; s.scratch = true; s.quantize = 0; return s; };
+        // a knob turned mid-scratch never jumps the record (REACH and SWING glide): turned fast (REACH +30 / s, SWING
+        // +10 / s) the high-frequency burst is no worse than the same scratch with the knob already at the end value
+        // (the record used to jump at every block: +24 dB for REACH, +26 dB for SWING)
+        for (int knob = 0; knob < 2; ++knob)
+        {
+            Settings lo = latchedSet(0); lo.reach = 60.0f; lo.swing = 0.0f;
+            Settings hi = lo;
+            if (knob == 0) hi.reach = 90.0f; else hi.swing = 10.0f;
+            const Sig still = latched(hi, 3.0f, [&](float) { return hi; });
+            const Sig moved = latched(lo, 3.0f, [&](float t) {
+                Settings s = lo; const float k = std::min(1.0f, t / 1.0f);          // a one-second turn
+                s.reach = lo.reach + (hi.reach - lo.reach) * k; s.swing = lo.swing + (hi.swing - lo.swing) * k;
+                return s; });
+            const float cs = clickDb(still, PRE + (int)(0.2f * FS), PRE + (int)(1.2f * FS), 0.5f);
+            const float cx = clickDb(moved, PRE + (int)(0.2f * FS), PRE + (int)(1.2f * FS), 0.5f);
+            CHECK(cx < cs + 6.0f, "%s turned while scratching: %.1f dB above 8 kHz (the same scratch, knob already there: %.1f)",
+                  knob ? "SWING" : "REACH", cx, cs);
+        }
+        // SCRATCH already on when the plugin loads: the record is empty for the first moments, yet the scratch must
+        // come in once there is something to scratch (was dead for good, the beat ducked under nothing)
+        {
+            Settings s = latchedSet(15); s.beat = 85.0f;
+            const int M = (int)(5.0f * FS);
+            const Sig tone = sine(440.0f, 0.5f, M);
+            Run r(s);
+            r.feed(tone, s);
+            double d = 0.0;
+            const int from = (int)(2.0f * FS);
+            for (int i = from; i < M; ++i) { const double e = (double)r.L[(size_t)i] - (double)tone[(size_t)i] * 0.7225; d += e * e; }
+            CHECK(std::sqrt(d / (double)(M - from)) > 0.01, "SCRATCH on at load: the record stays silent");
+        }
+        // CUE near the end of the record: the hand keeps its room (no flattened strokes, no click beyond the same scratch
+        // with the needle at the start of the record)
+        {
+            float lv[2], ck[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                Settings s = latchedSet(0); s.grab = 1; s.cue = k ? 127.0f : 0.0f; s.reach = 100.0f;
+                const Sig out = latched(s, 4.0f, [&](float) { return s; });
+                lv[k] = Run::rms(out, PRE + (int)(1.0f * FS), (int)out.size());
+                ck[k] = clickDb(out, PRE + (int)(1.0f * FS), (int)out.size(), 0.5f);
+            }
+            CHECK(lv[1] > 0.6f * lv[0], "CUE 127: the scratch has gone quiet (%.3f against %.3f)", lv[1], lv[0]);
+            CHECK(ck[1] < ck[0] + 6.0f, "CUE 127: a click at the end of the record (%.1f dB against %.1f)", ck[1], ck[0]);
+        }
+        // BENT SKIP stays near the grabbed beat: after 25 s of skipping the scratch still moves the record
+        {
+            Settings s = latchedSet(0); s.bend = true; s.bSkip = 127.0f;
+            const Sig out = latched(s, 26.0f, [&](float) { return s; });
+            const int n = (int)out.size();
+            const float early = Run::rms(out, PRE + (int)(0.3f * FS), PRE + (int)(1.3f * FS));
+            const float late = Run::rms(out, n - (int)(6.0f * FS), n);
+            CHECK(std::fabs(late - early) < 0.1f * early, "SKIP drifts: level %.3f late against %.3f early", late, early);
+        }
     }
 
     // ---- 10. fuzz: random settings and transport every block, 25 s, sometimes hot input ----------------------------

@@ -9,13 +9,13 @@ scratch. No MIDI needed: effects on the MPC get no MIDI, so the pattern is picke
 
 ![Chirpz, PEDAL page](docs/skin-preview/Chirpz%20-%20PEDAL%20(clean).png)
 
-The first screen is the pedal: three strips (RECORD, HAND, MIXER) and two footswitches (SCRATCH, BYPASS). Press PEDAL
-again for MORE: the rest of the deck (SNAP, PITCH, SPEED, FEEL), the fader (CURVE, HAMSTER, TONE, END) and the timing
+The first screen is the pedal, a 3D box on the left (eight knobs in three strips, RECORD, HAND and MIXER, the HOLD
+toggle and the SCRATCH and BYPASS footswitches, all live) and a control deck on the right that carries the Q-Link
+columns. Press PEDAL again for MORE: the rest of the deck (SNAP, PITCH, SPEED, FEEL), the fader (CURVE, HAMSTER, TONE, END) and the timing
 (QUANTIZE, SWING, WIDTH, LEVEL). The BENT page holds seven circuit bends.
 
-**Status:** 0.1.0 (2026-12-14): built and tested offline 2026-12-14 (DSP tests pass, the native build passes host_sim,
-the skin checks clean). The MPC builds (armv7, aarch64) are not made yet. Not installed on an MPC yet, not heard on
-one yet. The name Chirpz is proposed, not confirmed.
+**Status:** 0.2.0 (2026-12-14): built and tested offline (DSP tests pass, the native build passes host_sim,
+the skin checks clean) and tried on an MPC Key 61 (firmware 3.10.1.12). First public release.
 
 ## Requirements
 
@@ -48,7 +48,7 @@ MPC Sample shows no plugin pages. The other controls keep the values of the load
 | Control | What it does |
 |---|---|
 | GRAB | How much of the track goes on the record: 1/8, a beat (default), half a bar or a bar, always the last one before the scratch starts. |
-| CUE | Where the needle drops in the grab: 0 % at its start, 100 % at its end. |
+| CUE | Where the needle drops in the grab: 0 % at its start, 100 % at its end (held back far enough that the hand always has room to reach: the longer REACH, the less of the end of the grab the needle can use). |
 | HOLD | LIVE: every scratch grabs fresh audio. KEEP: the record stays on the deck, so every scratch cuts the same sound. |
 | PATTERN | The scratch: Baby, Forward, Backward, Chirp, Tear, Transformer, 1-Click Flare, 2-Click Flare, Orbit, Crab, Twiddle, Scribble, Drag, Release, Hydroplane, Routine. |
 | REACH | How far the hand moves the record each stroke: 25 ms of audio (a nudge) to 600 ms (a long pull). Default 185 ms. |
@@ -127,9 +127,10 @@ The pedal's DSP board after a circuit bender got to it (REV GC-76). Bend down = 
 
 ## Look
 
-Our own design, not a copy of any product: a satin graphite box with an orange pinstripe, silver and orange knobs,
-the PATTERN value glowing amber like a pedal's display, and a record half sunk into the face with our crate mark on
-its label. The dot of the i in "chirpz" is a small record. Details in `docs/DESIGN.md`.
+Our own design, not a copy of any product: a petrol-teal enamel box with an orange pinstripe, tall black knobs (orange
+caps on the HAND strip), and a record half sunk into the face with the Greasy.wtf mark on its label. The dot of the i in
+"chirpz" is a small record. The box is a path-traced 3D model (the route of Junkz and Howlz); the deck beside it is a
+black felt slipmat. Details in `docs/DESIGN.md`.
 
 ## Contact
 
@@ -146,4 +147,10 @@ MIT, Copyright (c) 2026 GreasyCratez. Fonts: OFL (`tools/fonts/`). All DSP is or
 
 ## Changes
 
-* **0.1.0** (2026-12-14): first build, not released yet.
+* **0.2.0** (2026-12-14): a new 3D pedal skin (the route of Junkz and Howlz) and a sound quality check with four fixes:
+  REACH and SWING glide over about 30 ms when turned during a scratch (they used to jump the record, a zipper noise);
+  a scratch that began before anything was recorded (SCRATCH already on when the plugin loads) now starts as soon as there
+  is something to scratch (it stayed silent for good, with the beat still ducked); CUE near the end of a grab no longer runs
+  the hand into the end of the record (a click, then flat strokes); BENT SKIP stays near the grabbed beat instead of
+  drifting back until the record is pinned. Parameters, their order and the Q-Links are unchanged.
+* **0.1.0** (2026-12-14): first build (internal test build, never released).

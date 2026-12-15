@@ -159,6 +159,7 @@ public:
         engageStep_ = 1.0f / (0.005f * fs_);
         vgK_ = 1.0f - std::exp(-1.0f / (0.001f * fs_));
         throwK_ = 1.0f - std::exp(-1.0f / (0.006f * fs_));
+        reachK_ = 1.0f - std::exp(-1.0f / (0.030f * fs_));   // REACH and SWING glide over ~30 ms (a knob turned mid-scratch never jumps the record)
         guard_ = 192;   // the 1/8-rate copy lags the newest sample by 133 samples, plus interpolation
     }
 
@@ -175,6 +176,7 @@ public:
         feelRng_ = Rng(0x1234567u); bentRng_ = Rng(0xC41295u);
         clearBent();
         frozenByHold_ = false;
+        smInit_ = false;
     }
 
     void set(const Settings& s) { set_ = s; }
@@ -227,6 +229,7 @@ public:
         const float accel = 1.0f / (0.12f * (1.0f + 4.0f * bDrag)) / fs_;     // slipmat friction: 0.12 s to full speed
         setTone(s.tone);
 
+        if (!smInit_) { rsCur_ = rs; swingCur_ = swing; smInit_ = true; }
         // HOLD: the record stays on the deck between scratches (once there is something on it)
         frozenByHold_ = s.hold && (w_[0] - oldest_) > (int64_t)fs_;
         // SCRATCH footswitch: latch at the next QUANTIZE step
@@ -254,6 +257,8 @@ public:
         for (int i = 0; i < n; ++i)
         {
             const float xl = inL[i], xr = inR[i];
+            rsCur_ += (rs - rsCur_) * reachK_;
+            swingCur_ += (swing - swingCur_) * reachK_;
             // the ring keeps listening while the hand scratches (so the next grab is the track as it played), unless
             // HOLD keeps the record, or a long scratch would start to record over the part of the record in use
             if (!frozenByHold_)
@@ -283,6 +288,9 @@ public:
                 }
             }
             if (armed_ && ppq >= armAt_ - 1e-9) { armed_ = false; latchOn_ = true; latchStart_ = armAt_; }
+            // a scratch that began before anything was recorded (SCRATCH already on at a load): start it again as soon as
+            // there is something on the record, from the same place in the pattern
+            if (sess_.active && sess_.empty && (w_[0] - oldest_) > (int64_t)(0.1f * fs_)) endSession();
             const bool want = inFill || latchOn_;
             if (want && !sess_.active) startSession(inFill && !latchOn_ ? fillStart : (latchOn_ ? latchStart_ : fillStart), s, bpm, beatQ, barQ);
             if (sess_.active)
@@ -304,7 +312,7 @@ public:
                 if (sess_.active)
                 {
                     const bool ending = !sess_.endless && s.end > 0 && ppq >= sess_.endPpq - 0.5 * beatQ;
-                    target = hand(ppq, rs, motor, accel, feel, swing, ending ? s.end : 0) ? 1.0f : 0.0f;
+                    target = hand(ppq, rsCur_, motor, accel, feel, swingCur_, ending ? s.end : 0) ? 1.0f : 0.0f;
                     if (!ending && s.hamster) target = 1.0f - target;
                 }
                 updateGate(target, curveStep, bent, s);
@@ -473,6 +481,11 @@ private:
         if (start < (double)oldest) start = (double)oldest;
         double cue = start + std::clamp(s.cue, 0.0f, 127.0f) / 127.0f * len;
         if (s.snap) cue = snapToHit(cue, std::min(0.08 * (double)fs_, (double)newest - cue));
+        {   // leave room for the hand to reach forward (REACH, +30 % for FEEL and the longest stroke), or its stroke would
+            // be flattened against the end of the record
+            const double room = 1.3 * (double)reachSeconds(s.reach) * (double)fs_;
+            cue = std::max((double)oldest, std::min(cue, (double)newest - room));
+        }
         ns.cue = cue;
         ns.lo = (double)oldest - cue;
         ns.hi = (double)newest - cue;
@@ -696,7 +709,9 @@ private:
                 {
                     se.skipOld = se.skipOff;
                     const float jump = (0.015f + 0.06f * bentRng_.uni()) * fs_ * (bentRng_.uni() < 0.8f ? -1.0f : 1.0f);
-                    se.skipOff += jump;
+                    double ns = se.skipOff + (double)jump;      // stay near the grabbed beat and inside the record
+                    if (std::fabs(ns) > 0.12 * (double)fs_ || se.x + ns < se.lo || se.x + ns > se.hi) ns = se.skipOff - (double)jump;
+                    se.skipOff = ns;
                     se.skipFade = (int)(0.003f * fs_);
                     skipFadeLen_ = se.skipFade;
                 }
@@ -705,7 +720,7 @@ private:
         }
         const double off = bent ? se.xLag + se.wowOff + se.skipOff : se.x;
         const bool rev = bent && s.bFlip == 1;                  // REVERSE: the hand's travel read backwards
-        const double flipAt = (double)reachSeconds(s.reach) * fs_;
+        const double flipAt = (double)rsCur_;
         auto place = [&](double o) { return se.cue + std::clamp(rev ? flipAt - o : o, se.lo, se.hi); };
         const double pos = place(off);
         const double noSkip = place(off - se.skipOff);          // the speed is the record's, not the skip's jump
@@ -799,6 +814,8 @@ private:
     std::array<Pattern, kNumPatterns> patterns_;
     Settings set_;
     Session sess_;
+    float rsCur_ = 0.0f, swingCur_ = 0.5f, reachK_ = 0.001f;
+    bool smInit_ = false;
     float fs_ = 44100.0f, smooth_ = 0.01f, beatStep_ = 0.004f, engageStep_ = 0.005f;
     float gateLin_ = 0.0f, gateTarget_ = 0.0f, beatCur_ = 1.0f, levelCur_ = 1.0f, deckCur_ = 1.0f, engageCur_ = 1.0f;
     bool clockInit_ = false, wasHost_ = false, latchPrev_ = false, latchOn_ = false, armed_ = false, frozenByHold_ = false;
